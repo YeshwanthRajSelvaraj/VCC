@@ -15,7 +15,7 @@ from flask_jwt_extended import (
 )
 import bcrypt
 
-from backend.database import get_db, gen_id, now_iso, init_db, seed_data
+from backend.database import get_db, gen_id, now_iso, init_db, seed_data, ensure_db
 from backend.rbac import (
     has_permission, get_event_visibility_filter, get_venue_visibility_filter,
     get_approval_visibility_filter, can_approve_event, get_next_approval_status,
@@ -33,6 +33,11 @@ jwt = JWTManager(app)
 
 # SSE subscribers
 sse_subscribers = []
+
+# Auto-init DB on serverless cold starts
+@app.before_request
+def _ensure_db():
+    ensure_db()
 
 
 # ─── Middleware ──────────────────────────────────────────────
@@ -107,6 +112,10 @@ def serve_static(path):
 @jwt_required()
 def sse_stream():
     """Real-time event stream for dashboard updates."""
+    # SSE not supported on serverless — return a simple connected response
+    if os.environ.get("VERCEL"):
+        return jsonify({"type": "connected", "note": "SSE not available in serverless mode"})
+
     messages = []
     sse_subscribers.append(messages)
 

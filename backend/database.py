@@ -8,7 +8,13 @@ import os
 import uuid
 from datetime import datetime
 
-DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "ierms.db")
+# On Vercel serverless, only /tmp is writable
+if os.environ.get("VERCEL"):
+    DB_PATH = "/tmp/ierms.db"
+else:
+    DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "ierms.db")
+
+_db_initialized = False
 
 
 def get_db():
@@ -279,3 +285,13 @@ def seed_data():
     conn.commit()
     conn.close()
     print("[SEED] Database seeded with institutional hierarchy and demo data.")
+
+
+def ensure_db():
+    """Ensure DB is initialized (for serverless cold starts)."""
+    global _db_initialized
+    if not _db_initialized:
+        init_db()
+        seed_data()
+        _db_initialized = True
+
